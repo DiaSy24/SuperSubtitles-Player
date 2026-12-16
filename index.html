@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <title>SuperSubtitles Web V7 (Pro Cinematic)</title>
+    <style>
+        :root {
+            --sub-size: 2.2vw;
+            --sub-bottom: 12%;
+        }
+
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #main-container {
+            position: relative;
+            width: 95%;
+            max-width: 1200px;
+            aspect-ratio: 16 / 9;
+            min-height: 400px;
+            background: #050505;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+            transition: box-shadow 0.2s, border 0.2s;
+        }
+
+        #drop-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #444;
+            font-size: 24px;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 1;
+            text-align: center;
+        }
+
+        #main-container.drag-over {
+            box-shadow: 0 0 25px 5px rgba(52, 152, 219, 0.8);
+            border: 2px dashed #3498db;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            outline: none;
+            display: block;
+            z-index: 2;
+        }
+
+        #main-container.hide-cursor {
+            cursor: none;
+        }
+
+        #subtitle-overlay {
+            position: absolute;
+            bottom: var(--sub-bottom);
+            left: 0;
+            width: 100%;
+            text-align: center;
+            pointer-events: none;
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            padding: 0 10%;
+            box-sizing: border-box;
+            z-index: 10;
+            transition: bottom 0.2s ease-out;
+        }
+
+        .word {
+            pointer-events: auto;
+            color: white;
+            font-size: var(--sub-size);
+            font-weight: bold;
+            cursor: pointer;
+            margin: 0 0.3vw;
+            text-shadow: 2px 2px 4px #000, -2px -2px 4px #000, 2px -2px 4px #000, -2px 2px 4px #000, 0px 4px 10px rgba(0, 0, 0, 0.8);
+            transition: color 0.1s;
+        }
+
+        .word:hover {
+            color: #f1c40f;
+        }
+
+        #tooltip {
+            position: absolute;
+            background: #f1c40f;
+            color: #000;
+            font-weight: bold;
+            font-size: 16px;
+            padding: 6px 14px;
+            border-radius: 6px;
+            display: none;
+            z-index: 20;
+            pointer-events: none;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.6);
+            white-space: nowrap;
+        }
+
+        /* --- YENİ EKLENEN CÜMLE ÇEVİRİSİ PANELİ --- */
+        #sentence-toast {
+            position: absolute;
+            top: 10%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.85);
+            color: #2ecc71;
+            font-size: 20px;
+            font-weight: bold;
+            padding: 12px 24px;
+            border-radius: 8px;
+            border: 2px solid #2ecc71;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.8);
+            z-index: 25;
+            display: none;
+            text-align: center;
+            max-width: 85%;
+            pointer-events: none;
+        }
+
+        .ui-panel {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.6) 60%, transparent 100%);
+            display: flex;
+            flex-direction: column;
+            padding: 40px 20px 15px 20px;
+            box-sizing: border-box;
+            transition: transform 0.25s ease-out, opacity 0.25s ease-out;
+            z-index: 15;
+        }
+
+        #main-container.hide-ui .ui-panel {
+            transform: translateY(100%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .progress-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 15px;
+            width: 100%;
+        }
+
+        .time-text {
+            font-size: 14px;
+            color: #eee;
+            min-width: 45px;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        input[type="range"] {
+            flex-grow: 1;
+            cursor: pointer;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 5px;
+            outline: none;
+            -webkit-appearance: none;
+            transition: height 0.1s;
+        }
+
+        input[type="range"]:hover {
+            height: 8px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            background: #f1c40f;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .buttons-container {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        button {
+            cursor: pointer;
+            background: transparent;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 5px;
+            transition: 0.2s;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .file-label {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 6px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: bold;
+            transition: 0.2s;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .file-label:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .mini-slider {
+            width: 70px !important;
+            height: 4px !important;
+        }
+
+        .setting-label {
+            font-size: 12px;
+            color: #ccc;
+            margin-right: -5px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="main-container">
+
+        <div id="drop-text">Videoyu ve SRT dosyasını buraya sürükleyin<br><span
+                style="font-size: 16px; font-weight: normal;">veya aşağıdaki menüden seçin</span></div>
+
+        <video id="video-player" playsinline></video>
+
+        <div id="subtitle-overlay"></div>
+        <div id="tooltip"></div>
+        <div id="sentence-toast"></div>
+        <div class="ui-panel">
+            <div class="progress-container">
+                <span class="time-text" id="time-current">00:00</span>
+                <input type="range" id="progress-bar" value="0" step="0.1" min="0">
+                <span class="time-text" id="time-total">00:00</span>
+            </div>
+
+            <div class="buttons-container">
+                <div class="control-group">
+                    <button id="btn-play" title="Kısayol: Space">▶</button>
+                    <button id="btn-mute" title="Kısayol: M">🔊</button>
+                    <input type="range" id="volume-bar" class="mini-slider" value="1" step="0.05" min="0" max="1">
+                </div>
+
+                <div class="control-group">
+                    <span class="setting-label">Gecikme:</span>
+                    <button onclick="changeDelay(-100)" style="padding: 0 5px;">-</button>
+                    <span style="font-size: 13px; font-weight: bold; min-width: 45px; text-align: center;"
+                        id="delay-text">0ms</span>
+                    <button onclick="changeDelay(100)" style="padding: 0 5px;">+</button>
+
+                    <span class="setting-label" style="margin-left: 10px;">Boyut:</span>
+                    <input type="range" id="size-slider" class="mini-slider" value="2.2" step="0.2" min="1" max="5">
+
+                    <span class="setting-label" style="margin-left: 10px;">Konum:</span>
+                    <input type="range" id="pos-slider" class="mini-slider" value="12" step="1" min="0" max="50">
+                </div>
+
+                <div class="control-group">
+                    <label class="file-label" for="video-upload" title="Sürükle-Bırak da yapabilirsiniz">📁
+                        Video</label>
+                    <input type="file" id="video-upload" accept="video/mp4,video/webm">
+                    <label class="file-label" for="srt-upload" title="Sürükle-Bırak da yapabilirsiniz">📄 SRT</label>
+                    <input type="file" id="srt-upload" accept=".srt">
+                    <button id="btn-fs" title="Kısayol: F">⛶</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById("video-player");
+        const container = document.getElementById("main-container");
+        const overlay = document.getElementById("subtitle-overlay");
+        const tooltip = document.getElementById("tooltip");
+        const progressBar = document.getElementById("progress-bar");
+        const delayText = document.getElementById("delay-text");
+        const dropText = document.getElementById("drop-text");
+
+        let subtitles = [];
+        let currentSubIndex = -1;
+        let subDelay = 0;
+        let isDragging = false;
+        let idleTimeout;
+
+        // --- 1. SÜRÜKLE-BIRAK SİSTEMİ ---
+        container.addEventListener("dragover", (e) => { e.preventDefault(); container.classList.add("drag-over"); });
+        container.addEventListener("dragleave", (e) => { e.preventDefault(); container.classList.remove("drag-over"); });
+        container.addEventListener("drop", (e) => {
+            e.preventDefault();
+            container.classList.remove("drag-over");
+            if (e.dataTransfer.files.length > 0) {
+                Array.from(e.dataTransfer.files).forEach(file => {
+                    const name = file.name.toLowerCase();
+                    if (file.type.startsWith("video/") || name.endsWith(".mp4") || name.endsWith(".webm") || name.endsWith(".mkv")) {
+                        video.src = URL.createObjectURL(file);
+                        dropText.style.display = "none";
+                    } else if (name.endsWith(".srt")) {
+                        const reader = new FileReader();
+                        reader.onload = (ev) => parseSRT(ev.target.result);
+                        reader.readAsText(file);
+                    }
+                });
+            }
+        });
+
+        // --- 2. AKILLI KENAR ALGILAMA VE SİNEMATİK TAM EKRAN MANTIĞI ---
+        container.addEventListener("mousemove", (e) => {
+            container.classList.remove("hide-cursor");
+
+            const isFullscreen = document.fullscreenElement !== null;
+
+            // EĞER VİDEO YÜKLENMEMİŞSE VEYA "TAM EKRAN DEĞİLKEN" DURAKLATILMIŞSA MENÜYÜ GİZLEME
+            if (!video.src || (!isFullscreen && video.paused)) {
+                container.classList.remove("hide-ui");
+                clearTimeout(idleTimeout);
+                return;
+            }
+
+            const rect = container.getBoundingClientRect();
+            const yPos = e.clientY - rect.top;
+
+            const triggerZone = Math.max(rect.height * 0.05, 40);
+            const panel = document.querySelector('.ui-panel');
+            const panelHeight = panel.offsetHeight || 120;
+
+            if (yPos > rect.height - triggerZone || (!container.classList.contains("hide-ui") && yPos > rect.height - panelHeight)) {
+                container.classList.remove("hide-ui");
+                clearTimeout(idleTimeout);
+            } else {
+                container.classList.add("hide-ui");
+                clearTimeout(idleTimeout);
+                // Menü kapalıyken (video oynuyorsa veya tam ekranda duraklatılmışsa) 1 sn sonra imleci sakla
+                idleTimeout = setTimeout(() => { container.classList.add("hide-cursor"); }, 1000);
+            }
+        });
+
+        // Fare pencereden çıkarsa gizle
+        container.addEventListener("mouseleave", () => {
+            if (video.src) container.classList.add("hide-ui");
+        });
+
+        // Video duraklatıldığında
+        video.addEventListener("pause", () => {
+            const isFullscreen = document.fullscreenElement !== null;
+            if (!isFullscreen) {
+                container.classList.remove("hide-ui", "hide-cursor");
+            }
+            clearTimeout(idleTimeout);
+        });
+
+        // Video oynatılmaya başladığında menüyü gizleme döngüsünü başlat
+        video.addEventListener("play", () => {
+            clearTimeout(idleTimeout);
+            container.classList.add("hide-ui");
+        });
+
+        // --- GOOGLE ÇEVİRİ API (GÜNCELLENDİ: Uzun cümleleri kesintisiz çevirmek için döngü eklendi) ---
+        const translationCache = {};
+        async function getGoogleTranslation(text) {
+            if (translationCache[text]) return translationCache[text];
+            try {
+                const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=tr&dt=t&q=${encodeURIComponent(text)}`;
+                const response = await fetch(url);
+                const data = await response.json();
+
+                // Cümleler Google API'de birden fazla diziye (chunk) bölünebiliyor. Hepsini birleştiriyoruz.
+                let trans = "";
+                if (data && data[0]) {
+                    data[0].forEach(chunk => {
+                        if (chunk[0]) trans += chunk[0];
+                    });
+                } else {
+                    trans = "Çeviri bulunamadı.";
+                }
+
+                translationCache[text] = trans;
+                return trans;
+            } catch (err) { return "Hata!"; }
+        }
+
+        // --- AYARLAR VE KONTROLLER ---
+        document.getElementById("size-slider").oninput = (e) => document.documentElement.style.setProperty('--sub-size', e.target.value + 'vw');
+        document.getElementById("pos-slider").oninput = (e) => document.documentElement.style.setProperty('--sub-bottom', e.target.value + '%');
+        document.getElementById("volume-bar").oninput = (e) => {
+            video.volume = e.target.value;
+            document.getElementById("btn-mute").innerText = video.volume === 0 ? "🔇" : "🔊";
+        };
+        document.getElementById("btn-mute").onclick = () => {
+            video.muted = !video.muted;
+            document.getElementById("btn-mute").innerText = video.muted ? "🔇" : "🔊";
+        };
+
+        function togglePlay() {
+            if (!video.src) return;
+            if (video.paused) { video.play(); document.getElementById("btn-play").innerText = "⏸"; }
+            else { video.pause(); document.getElementById("btn-play").innerText = "▶"; }
+        }
+        document.getElementById("btn-play").onclick = togglePlay;
+        video.onclick = togglePlay;
+
+        function toggleFS() {
+            if (!document.fullscreenElement) container.requestFullscreen();
+            else document.exitFullscreen();
+        }
+        document.getElementById("btn-fs").onclick = toggleFS;
+        window.changeDelay = (ms) => { subDelay += ms; delayText.innerText = `${subDelay}ms`; };
+
+        // --- KISAYOLLAR ---
+        document.addEventListener("keydown", (e) => {
+            if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+            switch (e.key.toLowerCase()) {
+                case ' ': e.preventDefault(); togglePlay(); break;
+                case 'f': toggleFS(); break;
+                case 'm': document.getElementById("btn-mute").click(); break;
+                case 'arrowleft': if (video.src) video.currentTime = Math.max(0, video.currentTime - 5); break;
+                case 'arrowright': if (video.src) video.currentTime = Math.min(video.duration, video.currentTime + 5); break;
+            }
+        });
+
+        // --- KLASİK DOSYA YÜKLEME ---
+        document.getElementById("video-upload").onchange = (e) => {
+            if (e.target.files[0]) {
+                video.src = URL.createObjectURL(e.target.files[0]);
+                dropText.style.display = "none";
+            }
+        };
+        document.getElementById("srt-upload").onchange = (e) => {
+            if (e.target.files[0]) {
+                const r = new FileReader();
+                r.onload = (ev) => parseSRT(ev.target.result);
+                r.readAsText(e.target.files[0]);
+            }
+        };
+
+        // --- ZAMAN VE ÇUBUK ---
+        function formatTime(s) {
+            if (isNaN(s)) return "00:00";
+            return `${Math.floor(s / 60).toString().padStart(2, '0')}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
+        }
+        video.onloadedmetadata = () => {
+            progressBar.max = video.duration;
+            document.getElementById("time-total").innerText = formatTime(video.duration);
+        };
+        progressBar.onmousedown = () => isDragging = true;
+        progressBar.onmouseup = () => isDragging = false;
+        progressBar.oninput = () => {
+            video.currentTime = progressBar.value;
+            document.getElementById("time-current").innerText = formatTime(progressBar.value);
+        };
+
+        // --- SRT İŞLEME VE OYNATMA ---
+        function parseSRT(data) {
+            subtitles = [];
+            const blocks = data.trim().split(/\n\s*\n/);
+            blocks.forEach(b => {
+                const lines = b.split('\n');
+                if (lines.length >= 3) {
+                    const times = lines[1].split(' --> ');
+                    subtitles.push({ start: timeToSec(times[0]), end: timeToSec(times[1]), text: lines.slice(2).join(' ').replace(/<[^>]+>/g, '') });
+                }
+            });
+        }
+        function timeToSec(t) {
+            const p = t.replace(',', '.').split(':');
+            return (parseFloat(p[0]) * 3600) + (parseFloat(p[1]) * 60) + parseFloat(p[2]);
+        }
+
+        video.ontimeupdate = () => {
+            if (!isDragging && video.src) {
+                progressBar.value = video.currentTime;
+                document.getElementById("time-current").innerText = formatTime(video.currentTime);
+            }
+            const time = video.currentTime - (subDelay / 1000);
+            const sub = subtitles.find(s => time >= s.start && time <= s.end);
+            if (sub) {
+                const idx = subtitles.indexOf(sub);
+                if (idx !== currentSubIndex) { currentSubIndex = idx; showSub(sub.text); }
+            } else {
+                currentSubIndex = -1; overlay.innerHTML = ''; tooltip.style.display = "none";
+            }
+        };
+
+        function showSub(text) {
+            overlay.innerHTML = '';
+
+            text.split(' ').forEach(word => {
+                const clean = word.replace(/[^\w\s]|_/g, "").toLowerCase();
+                const span = document.createElement("span");
+                span.className = "word"; span.innerText = word;
+
+                // ÜZERİNE GELDİĞİNDE (KELİME ÇEVİRİSİ)
+                span.onmouseenter = async () => {
+                    tooltip.innerText = "...";
+                    tooltip.style.display = "block";
+                    positionTooltip(span);
+                    const trans = await getGoogleTranslation(clean);
+                    if (tooltip.style.display === "block") {
+                        tooltip.innerText = trans; positionTooltip(span);
+                    }
+                };
+                span.onmouseleave = () => tooltip.style.display = "none";
+
+                // YENİ EKLENEN: TIKLANDIĞINDA (TÜM CÜMLE ÇEVİRİSİ)
+                span.onclick = async (e) => {
+                    e.stopPropagation(); // Tıklamanın videoya geçip oynat/durdur yapmasını engellemek için
+                    const toast = document.getElementById("sentence-toast");
+                    toast.innerText = "Cümle Çevriliyor...";
+                    toast.style.display = "block";
+
+                    // Kelimeyi değil, ana fonksiyona gelen tüm 'text' (altyazı cümlesi) verisini çeviriyoruz
+                    const trans = await getGoogleTranslation(text);
+                    toast.innerText = trans;
+
+                    // Önceki zamanlayıcıyı iptal edip yenisini kuruyoruz (Üst üste tıklamaları düzeltir)
+                    clearTimeout(window.sentenceTimeout);
+                    window.sentenceTimeout = setTimeout(() => {
+                        toast.style.display = "none";
+                    }, 4000); // Bildirim 4 saniye sonra kendiliğinden kaybolur
+                };
+
+                overlay.appendChild(span);
+            });
+        }
+
+        function positionTooltip(el) {
+            const r = el.getBoundingClientRect();
+            const cr = container.getBoundingClientRect();
+            tooltip.style.left = (r.left - cr.left + (r.width / 2) - (tooltip.offsetWidth / 2)) + "px";
+            tooltip.style.top = (r.top - cr.top - 45) + "px";
+        }
+    </script>
+</body>
+
+</html>

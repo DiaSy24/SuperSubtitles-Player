@@ -1,0 +1,7 @@
+# Local metadata & OS files
+.agents/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
